@@ -68,7 +68,7 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None):
                 lines.append(f"- {key}：交易 {m.get('trade_count')} 笔；胜率 {m.get('win_rate_pct')}%；每笔期望 {m.get('expectancy_r')}R；Profit Factor {m.get('profit_factor')}；最大回撤 {m.get('max_drawdown_r')}R；累计 {m.get('cumulative_r')}R；样本状态 {m.get('status')}")
             else:
                 lines.append(f"- {key}：无有效交易样本")
-        lines.append("- 回测规则：收盘确认、下一交易日开盘进场、TP1=1.2R、同K线止损/止盈同时触及时按止损先发生处理。")
+        lines.append("- 回测规则：左侧反转确认后下一交易日开盘；右侧突破收盘后须在5个交易日内回踩/反抽确认，再下一交易日开盘；TP1=1.2R；同K线止损/止盈同时触及时按止损先发生处理。")
         lines.append("- 回测使用未复权OHLC，不计股息；每边假设2bp滑点，结果为价格回报研究，不等同总回报。")
         for limitation in backtest.get("limitations",[]):
             lines.append(f"- 限制：{limitation}")
