@@ -46,7 +46,7 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None, val
             lines.append(f"- {key}：不可用；{item.get('error','数据源未返回有效数据')}")
     breadth=context.get("breadth",{})
     lines.append(f"- 市场宽度：{breadth.get('status')}；{breadth.get('reason','')}")
-    lines += ["", "## 未来14天宏观事件（官方日历；新加坡时间）"]
+    lines += ["", "## 未来3天宏观事件（官方日历；新加坡时间）"]
     if macro.get("events"):
         for event in macro["events"]:
             time_text=(event.get("scheduled_date_sgt","日期待核实")+"（日期级，无精确发布时间）") if event.get("time_precision")=="date_only" else event.get("scheduled_at_sgt","日期待核实")
@@ -114,7 +114,7 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None, val
     else:
         lines.append(f"- 验证状态：{validation.get('status')}；样本：{validation.get('candle_count', 'N/A')}")
     lines += ["", "## 执行边界",
-        "- 交易研究周期：1～3个交易日；技术判断优先采用1小时与15分钟数据，日线只作背景.",
+        "- 交易研究周期：1～3个交易日；技术判断优先采用1小时与15分钟数据，日线只作背景。",
         f"- 当前执行状态：{analysis.get('execution_state')}",
         "- 本程序只作人工分析，不连接券商、不自动下单。",
         "- 做空默认只作观察，除非另行确认账户具备真实卖空权限。",
