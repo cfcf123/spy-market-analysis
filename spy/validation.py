@@ -129,7 +129,6 @@ def run_validation(candles):
         "limitations": [
             "Four test folds and regime buckets may contain too few trades for statistical confidence; inspect counts before interpreting expectancy.",
             "Regime buckets are descriptive full-sample diagnostics, not an independent out-of-sample proof.",
-            "Dividend-adjusted total-return accounting is not implemented.",
             "Cost sensitivity varies assumed slippage only; commissions, spread dynamics, market impact, and borrow costs are not modeled.",
             "No parameter search was performed, so this validation does not establish an optimal parameter set.",
         ],
