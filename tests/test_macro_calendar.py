@@ -14,7 +14,7 @@ class MacroCalendarTests(unittest.TestCase):
 
     def test_event_time_converts_to_singapore(self):
         event={"scheduled_at_et":"2026-12-10T08:30:00-05:00","time_precision":"exact"}
-        result=_decorate(event,datetime(2026,12,9,tzinfo=timezone.utc))
+        result=_decorate(event,datetime(2026,12,10,12,0,tzinfo=timezone.utc))
         self.assertEqual(result["scheduled_at_sgt"],"2026-12-10T21:30:00+08:00")
         self.assertEqual(result["alert_state"],"pre_event_warning")
 
