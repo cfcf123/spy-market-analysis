@@ -5,6 +5,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+from .massive import fetch_aggs, fetch_last_trade
 
 BASES = ("https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com")
 CHARTS = {"1M": ("1mo", 3650), "1w": ("1wk", 1825), "1d": ("1d", 1825),
@@ -69,11 +70,32 @@ def _closed_candles(raw, interval, now):
     return output
 
 
+def _fetch_massive_chart(interval, days, symbol="SPY"):
+    """Massive is preferred for SPY intraday bars; only closed RTH candles survive."""
+    block = fetch_aggs(interval, days, symbol=symbol)
+    candles = _closed_candles(block.get("candles", []), interval, datetime.now(timezone.utc))
+    if len(candles) < 2:
+        raise ValueError(f"Massive returned only {len(candles)} completed regular-session candles")
+    block["candles"] = candles
+    block["exchange"] = "XNYS"
+    block["timezone"] = "America/New_York"
+    block["currency"] = "USD"
+    block["meta"] = {}
+    return block
+
 def fetch_chart(interval, days, symbol="SPY"):
     end = int(time.time())
     params = urllib.parse.urlencode({"period1": end-days*86400, "period2": end,
         "interval": interval, "events": "div,splits", "includePrePost": "false"})
     errors = []
+    # Massive is preferred for SPY intraday bars when configured. Daily/weekly/
+    # monthly history remains on Yahoo to preserve existing session semantics.
+    import os
+    if symbol == "SPY" and interval in ("15m", "60m") and os.getenv("MASSIVE_API_KEY"):
+        try:
+            return _fetch_massive_chart(interval, days, symbol)
+        except Exception as exc:
+            errors.append({"provider": "Massive Stocks REST", "error": str(exc)})
     for base in BASES:
         try:
             payload = _get(f"{base}/v8/finance/chart/{urllib.parse.quote(symbol, safe="^")}?{params}")
@@ -111,16 +133,34 @@ def collect():
     frames = {tf:fetch_chart(interval,days) for tf,(interval,days) in CHARTS.items()}
     meta = frames.get("1d",{}).get("meta",{})
     now = datetime.now(timezone.utc)
-    stamp = meta.get("regularMarketTime")
-    observed = datetime.fromtimestamp(stamp,timezone.utc).isoformat() if stamp else None
+    massive_trade = None
+    massive_quote_error = None
+    import os
+    if os.getenv("MASSIVE_API_KEY"):
+        try:
+            massive_trade = fetch_last_trade("SPY")
+        except Exception as exc:
+            massive_quote_error = str(exc)
+    if massive_trade:
+        stamp = massive_trade["timestamp"]
+        observed = massive_trade["observed_at"]
+        price = massive_trade["price"]
+        quote_source = massive_trade["source"]
+        quote_provider_status = massive_trade.get("provider_status")
+    else:
+        stamp = meta.get("regularMarketTime")
+        observed = datetime.fromtimestamp(stamp,timezone.utc).isoformat() if stamp else None
+        price = meta.get("regularMarketPrice")
+        quote_source = "Yahoo Finance regularMarketPrice"
+        quote_provider_status = None
     age = now.timestamp()-stamp if stamp else None
-    price = meta.get("regularMarketPrice")
     fresh = isinstance(price,(int,float)) and price>0 and age is not None and -60<=age<=300
     return {"schema_version":"task-b-market-data-v1","symbol":"SPY",
         "instrument":"SPDR S&P 500 ETF Trust","exchange":meta.get("fullExchangeName") or meta.get("exchangeName"),
         "currency":meta.get("currency"),"quote_type":meta.get("quoteType"),
         "reference_price":{"price":float(price) if fresh else None,
-            "source":"Yahoo Finance regularMarketPrice" if fresh else None,
+            "source":quote_source if fresh else None,
+            "provider_status":quote_provider_status,"fallback_error":massive_quote_error,
             "quote_type":"provider_regular_market_quote","observed_at":observed,
             "age_seconds":round(age) if age is not None else None,
             "status":"fresh" if fresh else "unavailable_or_stale","execution_allowed":bool(fresh)},
