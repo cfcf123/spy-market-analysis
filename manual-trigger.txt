@@ -1,4 +1,4 @@
-request_id=taskB-phase2-validation-final-20261208090210
-requested_at_utc=2026-12-08T09:02:10.351Z
-trigger=explicit-final-phase2-validation
+request_id=taskB-backtest-phase3-validation-20261208090413
+requested_at_utc=2026-12-08T09:04:13.296Z
+trigger=explicit-backtest-phase3-validation
 policy=manual-only-no-schedule-no-watchdog
