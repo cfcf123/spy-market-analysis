@@ -76,6 +76,14 @@ def _fetch_massive_chart(interval, days, symbol="SPY"):
     candles = _closed_candles(block.get("candles", []), interval, datetime.now(timezone.utc))
     if len(candles) < 2:
         raise ValueError(f"Massive returned only {len(candles)} completed regular-session candles")
+    latest_close = candles[-1].get("close_time")
+    age = datetime.now(timezone.utc).timestamp() - latest_close if latest_close else None
+    # Match the validator's four-hour intraday freshness ceiling. A successful
+    # HTTP response must not suppress Yahoo fallback when the actual bars are stale.
+    if age is None or age < -60 or age > 14400:
+        raise ValueError(
+            f"Massive {interval} bars are stale (age_seconds={round(age) if age is not None else 'unknown'})"
+        )
     block["candles"] = candles
     block["exchange"] = "XNYS"
     block["timezone"] = "America/New_York"
