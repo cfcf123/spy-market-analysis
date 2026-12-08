@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from spy.collector import _fetch_massive_chart
+from spy.collector import CHARTS, _fetch_massive_chart
 from spy.massive import (
     MassiveAPIError, _timestamp_seconds, fetch_aggs, fetch_last_trade,
 )
@@ -81,6 +81,9 @@ class MassiveAdapterTests(unittest.TestCase):
         closed.return_value = aggs.return_value["candles"]
         with self.assertRaisesRegex(ValueError, "stale"):
             _fetch_massive_chart("60m", 730, "SPY")
+
+    def test_hourly_lookback_is_bounded_for_massive_base_aggregate_limit(self):
+        self.assertEqual(CHARTS["1h"], ("60m", 90))
 
     def test_rejects_unsupported_interval(self):
         with self.assertRaises(ValueError):
