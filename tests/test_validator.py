@@ -16,7 +16,7 @@ class ValidatorTests(unittest.TestCase):
         now=int(time.time())
         rows=[]
         for i in range(40):
-            rows.append({"open_time":now-3600*(40-i),"close_time":now if i==39 else now-3600*(39-i),
+            rows.append({"open_time":now-3600*(40-i),"close_time":now+10 if i==39 else now-3600*(39-i),
                 "open":100,"high":101,"low":99,"close":100.5,"volume":1000})
         data={"symbol":"SPY","reference_price":{},"timeframes":{"15m":{"status":"ok","candles":rows}}}
         with self.assertRaisesRegex(ValueError,"forming/future candle"):
