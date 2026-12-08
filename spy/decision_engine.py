@@ -60,7 +60,7 @@ def analyze(data,quality):
             item=_evidence(block.get("candles",[]))
             if item:
                 evidence[tf]={"score":item[0],"indicators":item[1]}
-    available=[(evidence[k]["score"],WEIGHTS[k]) for k in evidence]
+    available=[(evidence[k]["score"],WEIGHTS[k]) for k in evidence if WEIGHTS[k]>0]
     coverage=sum(w for _,w in available)
     raw=sum(s*w for s,w in available)/coverage if coverage else 0
     spread=max((s for s,_ in available),default=0)-min((s for s,_ in available),default=0) if available else 1
