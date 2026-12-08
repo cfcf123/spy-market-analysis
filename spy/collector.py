@@ -1,13 +1,16 @@
-"""Read-only SPY collector using Yahoo Finance's public chart endpoint."""
+"""Read-only SPY collector using Yahoo Finance public chart data; only completed regular-session bars."""
 import json
 import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 BASES = ("https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com")
 CHARTS = {"1M": ("1mo", 3650), "1w": ("1wk", 1825), "1d": ("1d", 730),
           "1h": ("60m", 730), "15m": ("15m", 60)}
+ET = ZoneInfo("America/New_York")
+DURATION = {"60m": 3600, "15m": 900}
 
 
 def _get(url):
@@ -16,6 +19,54 @@ def _get(url):
         if r.status != 200:
             raise RuntimeError(f"HTTP {r.status}")
         return json.loads(r.read().decode("utf-8"))
+
+
+def _session_bounds(day, calendar):
+    label = day.isoformat()
+    try:
+        row = calendar.schedule.loc[label]
+        return int(row["open"].timestamp()), int(row["close"].timestamp())
+    except KeyError:
+        return None
+
+
+def _closed_candles(raw, interval, now):
+    """Drop forming bars and all bars outside the XNYS regular session."""
+    import exchange_calendars as xcals
+    from datetime import timedelta
+    cal = xcals.get_calendar("XNYS")
+    output = []
+    # Weekly/monthly current bars are conservatively excluded until a later
+    # period appears in the feed; previous bars are confirmed closed by next open.
+    for i, row in enumerate(raw):
+        stamp = int(row["open_time"])
+        local_day = datetime.fromtimestamp(stamp, ET).date()
+        if interval in ("1wk", "1mo"):
+            if i == len(raw) - 1:
+                continue
+            next_open = int(raw[i + 1]["open_time"])
+            close_ts = next_open - 1
+            if close_ts >= int(now.timestamp()):
+                continue
+        else:
+            bounds = _session_bounds(local_day, cal)
+            if not bounds:
+                continue
+            session_open, session_close = bounds
+            if interval == "1d":
+                close_ts = session_close
+                if close_ts > int(now.timestamp()):
+                    continue
+            else:
+                duration = DURATION[interval]
+                close_ts = stamp + duration
+                if stamp < session_open or close_ts > session_close or close_ts > int(now.timestamp()):
+                    continue
+        item = dict(row)
+        item["close_time"] = close_ts
+        item["session"] = "regular"
+        output.append(item)
+    return output
 
 
 def fetch_chart(interval, days):
@@ -33,37 +84,38 @@ def fetch_chart(interval, days):
             ts = row.get("timestamp") or []
             quote = (row.get("indicators", {}).get("quote") or [{}])[0]
             adjusted = (row.get("indicators", {}).get("adjclose") or [{}])[0].get("adjclose") or []
-            candles = []
+            raw = []
             for i, stamp in enumerate(ts):
                 vals = {k: (quote.get(k) or [None]*len(ts))[i] for k in ("open","high","low","close","volume")}
                 if any(v is None for v in vals.values()):
                     continue
-                candles.append({"open_time": int(stamp), "close_time": int(stamp),
-                    **{k: float(v) for k,v in vals.items()},
-                    "adjusted_close": float(adjusted[i]) if i < len(adjusted) and adjusted[i] is not None else None})
+                raw.append({"open_time":int(stamp), **{k:float(v) for k,v in vals.items()},
+                    "adjusted_close":float(adjusted[i]) if i<len(adjusted) and adjusted[i] is not None else None})
+            candles = _closed_candles(raw, interval, datetime.now(timezone.utc))
             if len(candles) < 2:
-                raise ValueError(f"only {len(candles)} usable candles")
+                raise ValueError(f"only {len(candles)} completed regular-session candles")
             meta = row.get("meta", {})
             return {"status":"ok", "interval":interval, "source":"Yahoo Finance chart",
-                    "retrieved_at":datetime.now(timezone.utc).isoformat(), "exchange":meta.get("fullExchangeName") or meta.get("exchangeName"),
-                    "timezone":meta.get("exchangeTimezoneName"), "currency":meta.get("currency"),
-                    "price_adjustment":"unadjusted_ohlc", "candles":candles, "meta":meta, "errors":errors}
+                "retrieved_at":datetime.now(timezone.utc).isoformat(),
+                "exchange":meta.get("fullExchangeName") or meta.get("exchangeName"),
+                "timezone":meta.get("exchangeTimezoneName"), "currency":meta.get("currency"),
+                "price_adjustment":"unadjusted_ohlc", "candles":candles, "meta":meta, "errors":errors}
         except Exception as exc:
             errors.append({"provider":base,"error":str(exc)})
     return {"status":"unavailable","interval":interval,"source":None,
-            "retrieved_at":datetime.now(timezone.utc).isoformat(),"candles":[],"errors":errors}
+        "retrieved_at":datetime.now(timezone.utc).isoformat(),"candles":[],"errors":errors}
 
 
 def collect():
     started = datetime.now(timezone.utc)
-    frames = {tf: fetch_chart(interval, days) for tf,(interval,days) in CHARTS.items()}
-    meta = frames.get("1d", {}).get("meta", {})
+    frames = {tf:fetch_chart(interval,days) for tf,(interval,days) in CHARTS.items()}
+    meta = frames.get("1d",{}).get("meta",{})
     now = datetime.now(timezone.utc)
     stamp = meta.get("regularMarketTime")
-    observed = datetime.fromtimestamp(stamp, timezone.utc).isoformat() if stamp else None
-    age = (now.timestamp()-stamp) if stamp else None
+    observed = datetime.fromtimestamp(stamp,timezone.utc).isoformat() if stamp else None
+    age = now.timestamp()-stamp if stamp else None
     price = meta.get("regularMarketPrice")
-    fresh = isinstance(price,(int,float)) and price > 0 and age is not None and -60 <= age <= 300
+    fresh = isinstance(price,(int,float)) and price>0 and age is not None and -60<=age<=300
     return {"schema_version":"task-b-market-data-v1","symbol":"SPY",
         "instrument":"SPDR S&P 500 ETF Trust","exchange":meta.get("fullExchangeName") or meta.get("exchangeName"),
         "currency":meta.get("currency"),"quote_type":meta.get("quoteType"),
