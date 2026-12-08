@@ -105,7 +105,7 @@ def _summarize(trades):
         "median_holding_days":median([int(t["holding_days"]) for t in trades])}
 
 
-def _run_one(key,candles,start_index=WARMUP):
+def _run_one(key,candles,start_index=WARMUP,cost_bps=COST_BPS_PER_SIDE):
     trades=[]; i=max(WARMUP,start_index)
     while i<len(candles)-1:
         atr=_atr(candles,i)
@@ -132,7 +132,7 @@ def _run_one(key,candles,start_index=WARMUP):
             i+=1; continue
         target=raw_entry+1.2*risk if side=="long" else raw_entry-1.2*risk
         raw_exit,exit_index,exit_reason=_exit_trade(candles,entry_index,side,raw_entry,stop,target)
-        slip=COST_BPS_PER_SIDE/10000
+        slip=float(cost_bps)/10000
         if side=="long":
             fill_entry=raw_entry*(1+slip); fill_exit=raw_exit*(1-slip)
             risk_fill=fill_entry-stop
