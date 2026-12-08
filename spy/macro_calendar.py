@@ -48,15 +48,15 @@ def _bls_events(now):
                 continue
             when=_parse_ics_datetime(start_line)
             title=summary_line.split(":",1)[-1].replace("\\\\,",",").replace("\\\\;",";")
-            if not when or not re.search(r"Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover|Productivity and Costs|Employment Cost Index",title,re.I):
+            if not when or not re.search(r"Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover|Productivity and Costs|Employment Cost Index|Import and Export Price Indexes",title,re.I):
                 continue
             kind=("CPI" if re.search("Consumer Price Index",title,re.I) else
                   "Employment" if re.search("Employment Situation",title,re.I) else
                   "PPI" if re.search("Producer Price Index",title,re.I) else
                   "JOLTS" if re.search("Job Openings",title,re.I) else
-                  "Productivity" if re.search("Productivity",title,re.I) else "ECI")
+                  "Productivity" if re.search("Productivity",title,re.I) else "ECI" if re.search("Employment Cost Index",title,re.I) else "ImportExportPrices")
             events.append({"event":kind,"title":title,"source":"BLS","source_url":BLS_ICS,
-                "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"high"})
+                "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"medium" if kind=="ImportExportPrices" else "high"})
         return {"status":"ok","source":"BLS official iCalendar","source_url":BLS_ICS,
             "source_last_modified":modified,"events":events}
     except Exception as ics_error:
@@ -91,7 +91,7 @@ def _bls_events(now):
                         "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"high"})
             except Exception as exc:
                 errors.append(f"{url}: {type(exc).__name__}: {exc}")
-        return {"status":"ok" if pages else "unavailable","source":"BLS official monthly release schedule",
+        return {"status":("partial" if errors else "ok") if pages else "unavailable","source":"BLS official monthly release schedule",
             "source_url":"https://www.bls.gov/schedule/2026/","pages":pages,"errors":errors,"events":events}
 
 
