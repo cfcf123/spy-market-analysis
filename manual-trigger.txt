@@ -1,4 +1,4 @@
-request_id=taskB-live-analysis-20261208092633174
-requested_at_utc=2026-12-08T09:26:33.174Z
-trigger=user-requested-live-task-b-analysis
+request_id=taskB-spec-persistence-validation-20261208093519452
+requested_at_utc=2026-12-08T09:35:19.452Z
+trigger=validate-canonical-task-b-spec-and-news-artifact
 policy=manual-only-no-schedule-no-watchdog
