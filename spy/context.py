@@ -5,7 +5,7 @@ from .collector import fetch_chart
 SYMBOLS = {
     "QQQ": {"symbol":"QQQ","label":"Nasdaq-100 ETF","role":"growth/risk appetite"},
     "VIX": {"symbol":"^VIX","label":"CBOE Volatility Index","role":"implied equity volatility"},
-    "US10Y": {"symbol":"^TNX","label":"CBOE 10-Year Treasury Yield Index","role":"long-term yield proxy"},
+    "US10Y": {"symbol":"^TNX","label":"10-Year Treasury yield proxy (^TNX divided by 10)","role":"long-term yield proxy"},
     "DXY": {"symbol":"DX-Y.NYB","label":"US Dollar Index","role":"USD strength proxy"},
 }
 
@@ -17,13 +17,16 @@ def _one(symbol):
         return {"status":"unavailable","symbol":symbol,"source":block.get("source"),
                 "error":block.get("errors",[])}
     latest,previous=candles[-1],candles[-2]
-    change=latest["close"]-previous["close"]
-    pct=change/previous["close"]*100 if previous["close"] else None
+    scale=10.0 if symbol=="^TNX" else 1.0
+    latest_close=latest["close"]/scale
+    previous_close=previous["close"]/scale
+    change=latest_close-previous_close
+    pct=change/previous_close*100 if previous_close else None
     age=datetime.now(timezone.utc).timestamp()-latest["close_time"]
     return {"status":"ok","freshness":"fresh" if -60<=age<=4*86400 else "stale",
         "symbol":symbol,"source":block.get("source"),
         "latest_completed_session":datetime.fromtimestamp(latest["close_time"],timezone.utc).isoformat(),
-        "close":latest["close"],"previous_close":previous["close"],
+        "close":round(latest_close,4),"previous_close":round(previous_close,4),
         "change":round(change,6),"change_pct":round(pct,4) if pct is not None else None,
         "data_age_seconds":round(age),
         "interpretation_role":SYMBOLS[symbol]["role"]}
