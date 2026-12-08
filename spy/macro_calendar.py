@@ -86,9 +86,9 @@ def _bls_events(now):
                           "Employment" if re.search("Employment Situation",title,re.I) else
                           "PPI" if re.search("Producer Price Index",title,re.I) else
                           "JOLTS" if re.search("Job Openings",title,re.I) else
-                          "Productivity" if re.search("Productivity",title,re.I) else "ECI")
+                          "Productivity" if re.search("Productivity",title,re.I) else "ECI" if re.search("Employment Cost Index",title,re.I) else "ImportExportPrices")
                     events.append({"event":kind,"title":title,"source":"BLS","source_url":url,
-                        "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"high"})
+                        "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"medium" if kind=="ImportExportPrices" else "high"})
             except Exception as exc:
                 errors.append(f"{url}: {type(exc).__name__}: {exc}")
         return {"status":("partial" if errors else "ok") if pages else "unavailable","source":"BLS official monthly release schedule",
