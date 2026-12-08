@@ -73,7 +73,7 @@ def _bls_events(now):
                 pages.append({"url":url,"last_modified":modified})
                 for row in parser.rows:
                     joined=" ".join(row)
-                    match=re.search(r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\\s+(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),\\s*(20\\d{2})\\s+(\\d{1,2}:\\d{2})\\s*([AP]M)",joined,re.I)
+                    match=re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s*(20\d{2})\s+(\d{1,2}:\d{2})\s*([AP]M)",joined,re.I)
                     if not match:
                         continue
                     title=joined[match.end():].strip(" |")
