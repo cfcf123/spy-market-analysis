@@ -5,10 +5,11 @@ from zoneinfo import ZoneInfo
 SGT=ZoneInfo("Asia/Singapore")
 
 
-def render(data, quality, analysis, context=None, macro=None, backtest=None):
+def render(data, quality, analysis, context=None, macro=None, backtest=None, validation=None):
     context=context or {"instruments":{},"breadth":{"status":"not_implemented"}}
     macro=macro or {"events":[],"sources":[]}
     backtest=backtest or {"status":"not_run","strategies":{}}
+    validation=validation or {"status":"not_run"}
     q=data.get("reference_price",{})
     d=analysis.get("direction_weights_pct",{})
     lines=["# SPY 任务B市场分析报告",
@@ -75,6 +76,20 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None):
             lines.append(f"- 限制：{limitation}")
     else:
         lines.append(f"- 回测状态：{backtest.get('status')}；有效日线样本：{backtest.get('candle_count','N/A')}")
+    lines += ["", "## 滚动样本外验证与成本敏感性"]
+    if validation.get("status") == "ok":
+        lines.append(f"- 验证日线样本：{validation.get('candle_count')}根；初始开发样本后分为{len(validation.get('walk_forward', []))}个连续测试窗口。")
+        for fold in validation.get("walk_forward", []):
+            lines.append(f"- 窗口{fold.get('fold')}：{fold.get('test_start')} 至 {fold.get('test_end')}；{fold.get('bar_count')}根")
+            for key, metrics in fold.get("strategies", {}).items():
+                lines.append(f"  - {key}：{metrics.get('trade_count', 0)}笔；期望 {metrics.get('expectancy_r', 'N/A')}R；PF {metrics.get('profit_factor', 'N/A')}；样本 {metrics.get('status', 'N/A')}")
+        for key, scenarios in validation.get("cost_sensitivity", {}).items():
+            vals = "；".join(f"{cost}: {m.get('expectancy_r', 'N/A')}R / PF {m.get('profit_factor', 'N/A')} / {m.get('trade_count', 0)}笔" for cost, m in scenarios.items())
+            lines.append(f"- 成本敏感性 {key}（每边）：{vals}")
+        for limitation in validation.get("limitations", []):
+            lines.append(f"- 验证限制：{limitation}")
+    else:
+        lines.append(f"- 验证状态：{validation.get('status')}；样本：{validation.get('candle_count', 'N/A')}")
     lines += ["", "## 执行边界",
         f"- 当前执行状态：{analysis.get('execution_state')}",
         "- 本程序只作人工分析，不连接券商、不自动下单。",
