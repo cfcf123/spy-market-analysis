@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 BASES = ("https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com")
-CHARTS = {"1M": ("1mo", 3650), "1w": ("1wk", 1825), "1d": ("1d", 730),
+CHARTS = {"1M": ("1mo", 3650), "1w": ("1wk", 1825), "1d": ("1d", 1825),
           "1h": ("60m", 730), "15m": ("15m", 60)}
 ET = ZoneInfo("America/New_York")
 DURATION = {"60m": 3600, "15m": 900}
