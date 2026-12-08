@@ -1,5 +1,6 @@
 import unittest
 from spy.validation import run_validation, _regime_by_date
+from spy.report import render
 
 
 class ValidationTests(unittest.TestCase):
@@ -35,6 +36,22 @@ class ValidationTests(unittest.TestCase):
         self.assertIn("bull", result["regime_analysis"]["left_pullback_long"])
         self.assertFalse(result["regime_coverage"]["lookahead"])
         self.assertFalse(result["methodology"]["strategy_weights_changed"])
+
+    def test_report_reads_nested_fold_metrics(self):
+        report = render({}, {}, {"direction_weights_pct": {}, "strategies": {}},
+                        validation={"status": "ok", "candle_count": 300,
+                                    "walk_forward": [{"fold": 1, "test_start": "2025-01-01",
+                                                      "test_end": "2025-03-01", "bar_count": 40,
+                                                      "strategies": {"left_pullback_long": {
+                                                          "metrics": {"trade_count": 5,
+                                                                      "expectancy_r": 0.2,
+                                                                      "profit_factor": 1.3,
+                                                                      "status": "low_sample"},
+                                                          "regimes": {}}}}],
+                                    "regime_analysis": {}, "regime_coverage": {},
+                                    "cost_sensitivity": {}, "limitations": []})
+        self.assertIn("left_pullback_long：5笔", report)
+        self.assertIn("2025-01-01 至 2025-03-01", report)
 
     def test_regime_labels_require_trailing_200_sessions(self):
         self.assertEqual(_regime_by_date(self._candles(199)), {})
