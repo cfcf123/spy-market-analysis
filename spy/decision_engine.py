@@ -101,12 +101,12 @@ def analyze(data,quality):
             "收盘有效跌破结构低点及止损位",permission_long)
     else:
         setups[KEYS[0]]={"status":"unavailable","reason":"支撑区距离现价不足0.5 ATR"}
-    zone=[hi+.10*atr,hi+.20*atr]
+    zone=[hi-.10*atr,hi+.05*atr]
     stop=hi-.45*atr
     risk=zone[1]-stop
     setups[KEYS[1]]=_candidate(62+max(0,raw)*18,zone,stop,
         zone[1]+max(1.2*risk,.8*atr),zone[1]+max(2*risk,1.5*atr),"long",
-        f"{trigger_tf}收盘有效突破近20根结构高点，随后回踩守稳再考虑进场",
+        f"{trigger_tf}收盘有效突破近20根结构高点，随后回踩至原高点附近并收盘守稳，再考虑进场",
         "收盘重新跌回原结构区间并破坏突破位",permission_long)
     zone=[hi-.15*atr,hi+.05*atr]
     if zone[0]-price>=.5*atr:
@@ -118,12 +118,12 @@ def analyze(data,quality):
             "收盘有效站上结构高点及止损位",short_permission)
     else:
         setups[KEYS[2]]={"status":"unavailable","reason":"压力区距离现价不足0.5 ATR"}
-    zone=[lo-.20*atr,lo-.10*atr]
+    zone=[lo-.05*atr,lo+.10*atr]
     stop=lo+.45*atr
     risk=stop-zone[1]
     setups[KEYS[3]]=_candidate(62+max(0,-raw)*18,zone,stop,
         zone[0]-max(1.2*risk,.8*atr),zone[0]-max(2*risk,1.5*atr),"short",
-        f"{trigger_tf}收盘有效跌破近20根结构低点，等待反抽失败且收盘无法站回",
+        f"{trigger_tf}收盘有效跌破近20根结构低点，等待反抽至原低点附近受阻、收盘无法站回，再考虑进场",
         "收盘重新站回原结构区间并突破失效位",short_permission)
     eligible={k:v for k,v in setups.items() if v.get("status")=="conditional" and v.get("priority_eligible")}
     if eligible:
