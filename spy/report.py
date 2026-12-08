@@ -1,11 +1,13 @@
-"""Markdown report; user-facing clock is Singapore time."""
+"""Markdown report; all user-facing event times are Singapore time."""
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 SGT=ZoneInfo("Asia/Singapore")
 
 
-def render(data, quality, analysis):
+def render(data, quality, analysis, context=None, macro=None):
+    context=context or {"instruments":{},"breadth":{"status":"not_implemented"}}
+    macro=macro or {"events":[],"sources":[]}
     q=data.get("reference_price",{})
     d=analysis.get("direction_weights_pct",{})
     lines=["# SPY 任务B市场分析报告",
@@ -32,10 +34,33 @@ def render(data, quality, analysis):
                 f"  - 执行权限：{x['execution_permission']}"]
         else:
             lines.append(f"  - 原因：{x.get('reason','数据不足')}")
-    lines += ["","## 执行边界",
+    lines += ["", "## 跨市场背景（已完成日线，仅作背景，不是实时执行报价）"]
+    for key in ("QQQ","VIX","US10Y","DXY"):
+        item=context.get("instruments",{}).get(key,{})
+        if item.get("status")=="ok":
+            lines.append(f"- {key}（{item.get('label')}）：{item.get('close')}；前收 {item.get('previous_close')}；日变动 {item.get('change_pct')}%；数据时间 {item.get('latest_completed_session')} UTC；来源 {item.get('source')}")
+        else:
+            lines.append(f"- {key}：不可用；{item.get('error','数据源未返回有效数据')}")
+    breadth=context.get("breadth",{})
+    lines.append(f"- 市场宽度：{breadth.get('status')}；{breadth.get('reason','')}")
+    lines += ["", "## 未来14天宏观事件（官方日历；新加坡时间）"]
+    if macro.get("events"):
+        for event in macro["events"]:
+            time_text=event.get("scheduled_at_sgt","日期待核实")
+            precision=event.get("time_precision")
+            alert=event.get("alert_state")
+            extra="；官方页面未提供精确发布时间，不能按分钟预警" if precision=="date_only" else ""
+            lines.append(f"- {time_text}｜{event.get('event')}｜{event.get('title')}｜来源：{event.get('source')}｜状态：{alert}{extra}")
+    else:
+        lines.append("- 当前窗口内未检出已确认事件，或官方日历源不可用；请查看下方数据源状态。")
+    for source in macro.get("sources",[]):
+        lines.append(f"- 日历源状态：{source.get('source')} = {source.get('status')}" + (f"；错误：{source.get('error')}" if source.get("error") else ""))
+    lines += ["", "## 执行边界",
         f"- 当前执行状态：{analysis.get('execution_state')}",
-        "- 本程序只分析，不连接券商、不自动下单。",
+        "- 本程序只作人工分析，不连接券商、不自动下单。",
         "- 做空默认只作观察，除非另行确认账户具备真实卖空权限。",
         "- 盘前、盘后和休市不作为正常时段执行信号。",
-        "- 所有技术位使用未复权OHLC，未将复权收盘价混入技术结构。"]
+        "- 所有技术位使用未复权OHLC，未将复权收盘价混入技术结构。",
+        "- Yahoo Finance 为非官方公共行情接口，数据可能延迟、限流或变更。",
+        "- 宏观日历以BLS、BEA、美联储官方发布日程为准；官方可能临时调整。"]
     return "\n".join(lines)+"\n"
