@@ -17,7 +17,7 @@
 - 不分析分红或长期总回报。
 
 ## 短线数据与消息面
-- 行情：Yahoo Finance chart 公共接口；重点使用15分钟、1小时K线，日线仅作背景。报价缺失或过期时，不以K线收盘价冒充实时价。
+- 行情：优先使用 Massive Stocks REST 获取 SPY 15分钟、1小时未复权K线（需在 GitHub Actions Secret 配置 `MASSIVE_API_KEY`）；接口权限不足、延迟或数据不可用时自动回退 Yahoo Finance。日线/周线/月线仍使用 Yahoo Finance。Massive last-trade 仅在权限允许且时间戳通过300秒新鲜度门槛时作为参考报价，否则回退 Yahoo。Stocks Basic 为 EOD、Starter/Developer 为15分钟延迟，不能冒充实时行情。报价缺失或过期时，不以K线收盘价冒充实时价。
 - 跨市场背景：QQQ、VIX、美国10年期收益率代理（^TNX）、美元指数代理（DX-Y.NYB），使用已完成日线作背景，不当作实时执行报价。
 - 宏观日历：BLS、BEA、美联储官方发布日程；报告窗口缩短为未来3天，所有可确认时间转换为新加坡时间。未给精确时间的事件不猜测发布时间。
 - 消息面：增加近72小时新闻检索，覆盖SPY/S&P 500、美联储与利率、美国通胀就业/GDP、贸易与政策、地缘风险/油价/信用市场。
