@@ -84,6 +84,7 @@ class MassiveAdapterTests(unittest.TestCase):
 
     def test_hourly_lookback_is_bounded_for_massive_base_aggregate_limit(self):
         self.assertEqual(CHARTS["1h"], ("60m", 90))
+        self.assertEqual(CHARTS["15m"], ("15m", 59))
 
     def test_rejects_unsupported_interval(self):
         with self.assertRaises(ValueError):
