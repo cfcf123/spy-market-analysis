@@ -62,7 +62,7 @@ def _bls_events(now):
     except Exception as ics_error:
         events=[]; pages=[]; errors=[f"BLS iCalendar unavailable: {type(ics_error).__name__}: {ics_error}"]
         months=[(now.year,now.month)]
-        next_month=2 if now.month==11 else 1
+        next_month=1 if now.month==12 else now.month+1
         next_year=now.year+1 if now.month==12 else now.year
         months.append((next_year,next_month))
         for year,month in months:
@@ -72,7 +72,7 @@ def _bls_events(now):
                 parser=_Rows(); parser.feed(html)
                 pages.append({"url":url,"last_modified":modified})
                 for row in parser.rows:
-                    joined=" | ".join(row)
+                    joined=" ".join(row)
                     match=re.search(r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\\s+(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),\\s*(20\\d{2})\\s+(\\d{1,2}:\\d{2})\\s*([AP]M)",joined,re.I)
                     if not match:
                         continue
