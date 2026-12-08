@@ -19,11 +19,13 @@ def _one(symbol):
     latest,previous=candles[-1],candles[-2]
     change=latest["close"]-previous["close"]
     pct=change/previous["close"]*100 if previous["close"] else None
-    return {"status":"ok","symbol":symbol,"source":block.get("source"),
+    age=datetime.now(timezone.utc).timestamp()-latest["close_time"]
+    return {"status":"ok","freshness":"fresh" if -60<=age<=4*86400 else "stale",
+        "symbol":symbol,"source":block.get("source"),
         "latest_completed_session":datetime.fromtimestamp(latest["close_time"],timezone.utc).isoformat(),
         "close":latest["close"],"previous_close":previous["close"],
         "change":round(change,6),"change_pct":round(pct,4) if pct is not None else None,
-        "data_age_seconds":round(datetime.now(timezone.utc).timestamp()-latest["close_time"]),
+        "data_age_seconds":round(age),
         "interpretation_role":SYMBOLS[symbol]["role"]}
 
 
