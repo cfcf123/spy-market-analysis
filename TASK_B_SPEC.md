@@ -21,12 +21,12 @@
 
 ## 2. Data and time handling
 
-- Main market-data source currently implemented: Yahoo Finance chart endpoint.
+- Intraday priority source: Massive Stocks REST aggregates for SPY 15-minute and 1-hour bars when `MASSIVE_API_KEY` is configured and the endpoint returns usable data; Yahoo Finance remains the automatic fallback. Daily/weekly/monthly context remains on Yahoo to preserve existing session semantics. The optional Massive last-trade endpoint is used for the reference quote only when entitled and its timestamp passes the existing 300-second freshness gate; otherwise Yahoo's quote is tried. Provider `OK`/`DELAYED` status and observed timestamps must be preserved. Never assume an account tier is real-time: Stocks Basic is end-of-day, Starter/Developer are 15-minute delayed, and real-time access requires the appropriate Stocks tier and exchange agreements.
 - Primary technical frames: completed 15-minute and 1-hour regular-session candles. Daily candles provide broader context; weekly/monthly are not allowed to dominate a 1–3 day decision.
 - Technical levels use unadjusted OHLC. Do not mix adjusted close into price structure.
 - Cross-market context: QQQ, VIX, US10Y proxy (^TNX), and DXY proxy (DX-Y.NYB), clearly labeled as completed-session background, not executable live quotes.
 - Respect XNYS regular sessions, holidays, early closes, and daylight-saving changes. All report event times and analysis timestamps must be in Singapore time (UTC+8).
-- If the current quote is not fresh (current execution gate is 300 seconds), or the market is not in regular session, set execution state to observe-only. If 15m/1h candles are stale, exclude them from technical scoring.
+- If the current quote is not fresh (current execution gate is 300 seconds), or the market is not in regular session, set execution state to observe-only. Massive entitlement failures, delayed/stale quotes, and unavailable endpoints must fall back without weakening this gate. If 15m/1h candles are stale, exclude them from technical scoring.
 - When intraday data are unavailable, daily data may be used only for explicitly labeled reference/observation levels; never imply that such levels are ready for immediate execution. Prefer no trade over false precision.
 
 ## 3. Four required setup families
@@ -128,13 +128,13 @@ Search the latest 72 hours and include upcoming catalysts over the next three ca
 
 ## 9. Known issues / next engineering priorities (as of 2026-12-08)
 
-1. **Artifact packaging gap:** workflow upload list currently omits `output/spy-news.json`; add it so the news JSON is retained with the report.
-2. **News-source resilience:** current collector relies on Google News RSS. Build independent source adapters and source health metrics; use manual search as fallback during a live run.
-3. **News quality:** add constituent/sector catalysts, verification status, source reputation, update-time handling, and explicit bullish/bearish/mixed/unclear impact reasoning.
-4. **Stale-price presentation:** when quote/15m/1h data fail freshness checks, keep any daily-derived levels explicitly marked reference-only and non-executable. Do not make them look like current actionable limit orders.
-5. **Macro calendar completeness:** preserve official-source provenance and partial/unavailable states; do not claim complete coverage when any official adapter fails.
-6. **Report consistency:** make sure all displayed strategy weights, setup eligibility and final execution state agree; no stale data can produce an executable state.
-7. **Regression coverage:** tests for stale quote, stale intraday frames, holidays/early closes/DST, no eligible TP1 >=1R setup, RSS partial failures, deduplication, timezone conversion, and artifact inclusion.
+1. **Massive integration:** adapter is implemented for SPY 15m/1h aggregates and optional last trade; verify live entitlement, timestamp units, plan delay status, and fallback behavior in the first manual workflow run. Do not upgrade delayed data to real-time.\n2. **Artifact packaging gap:** workflow upload list currently omits `output/spy-news.json`; add it so the news JSON is retained with the report.
+3. **News-source resilience:** current collector relies on Google News RSS. Build independent source adapters and source health metrics; use manual search as fallback during a live run.
+4. **News quality:** add constituent/sector catalysts, verification status, source reputation, update-time handling, and explicit bullish/bearish/mixed/unclear impact reasoning.
+5. **Stale-price presentation:** when quote/15m/1h data fail freshness checks, keep any daily-derived levels explicitly marked reference-only and non-executable. Do not make them look like current actionable limit orders.
+6. **Macro calendar completeness:** preserve official-source provenance and partial/unavailable states; do not claim complete coverage when any official adapter fails.
+7. **Report consistency:** make sure all displayed strategy weights, setup eligibility and final execution state agree; no stale data can produce an executable state.
+8. **Regression coverage:** tests for stale quote, stale intraday frames, holidays/early closes/DST, no eligible TP1 >=1R setup, RSS partial failures, deduplication, timezone conversion, and artifact inclusion.
 
 ## 10. Separation from Task A
 
