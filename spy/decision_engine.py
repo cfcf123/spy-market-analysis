@@ -2,7 +2,7 @@
 from .indicators import calculate
 
 TFS=("1M","1w","1d","1h","15m")
-WEIGHTS={"1M":.20,"1w":.20,"1d":.25,"1h":.20,"15m":.15}
+WEIGHTS={"1M":0.0,"1w":.05,"1d":.15,"1h":.35,"15m":.45}
 KEYS=("left_pullback_long","right_breakout_long","left_rebound_short","right_breakdown_short")
 
 
@@ -79,7 +79,7 @@ def analyze(data,quality):
     h1_valid=usable["1h"] and len(frames.get("1h",{}).get("candles",[]))>=20
     h1=frames.get("1h",{}).get("candles",[]) if h1_valid else []
     structure_tf="1h" if h1_valid else "1d"
-    structure=h1[-20:] if h1_valid else daily[-20:]
+    structure=h1[-24:] if h1_valid else daily[-3:]
     trigger_tf="15m" if usable["15m"] else "1h" if h1_valid else "1d"
     m=evidence.get("1h",{}).get("indicators") or evidence.get("1d",{}).get("indicators",{})
     atr=m.get("atr14")
