@@ -1,4 +1,4 @@
-request_id=taskB-regression-validation-20261208085002
-requested_at_utc=2026-12-08T08:50:02.907Z
-trigger=explicit-regression-validation
+request_id=taskB-regression-validation-20261208085049
+requested_at_utc=2026-12-08T08:50:49.196Z
+trigger=explicit-regression-validation-retry
 policy=manual-only-no-schedule-no-watchdog
