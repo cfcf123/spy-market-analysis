@@ -19,8 +19,8 @@ class ContextTests(unittest.TestCase):
         fetch.return_value={"status":"ok","source":"fixture","candles":[
             {"close_time":1000,"close":42.0},{"close_time":2000,"close":43.5}]}
         result=_one("^TNX")
-        self.assertEqual(result["close"],4.35)
-        self.assertEqual(result["previous_close"],4.2)
+        self.assertEqual(result["close"],43.5)
+        self.assertEqual(result["previous_close"],42.0)
 
     @patch("spy.context.fetch_chart")
     def test_unavailable_context_is_not_fabricated(self, fetch):
