@@ -1,0 +1,44 @@
+name: Task B - SPY manual analysis
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "manual-trigger.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: task-b-spy-manual
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Collect and analyze SPY
+        run: python main.py
+      - name: Upload Task B report
+        uses: actions/upload-artifact@v4
+        with:
+          name: spy-market-analysis-${{ github.run_number }}
+          path: |
+            output/spy-market-data.json
+            output/spy-data-quality.json
+            output/spy-trade-analysis.json
+            output/spy-report.md
+            manual-trigger.txt
+          if-no-files-found: error
+          retention-days: 7
