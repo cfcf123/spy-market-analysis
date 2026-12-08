@@ -2,7 +2,7 @@
 
 Signals are confirmed on a completed daily close. Left-side entries are next-session open
 after reversal confirmation. Right-side entries require a breakout close followed by a
-retest/failed retest within five sessions, then enter at the following open.
+retest/failed retest within two sessions, then enter at the following open.
 Unadjusted OHLC is used. Every trade is force-closed within three trading sessions. Same-bar stop/target ambiguity resolves
 against the strategy (stop first). This is research output, not a forecast or order signal.
 """
