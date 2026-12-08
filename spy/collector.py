@@ -69,14 +69,14 @@ def _closed_candles(raw, interval, now):
     return output
 
 
-def fetch_chart(interval, days):
+def fetch_chart(interval, days, symbol="SPY"):
     end = int(time.time())
     params = urllib.parse.urlencode({"period1": end-days*86400, "period2": end,
         "interval": interval, "events": "div,splits", "includePrePost": "false"})
     errors = []
     for base in BASES:
         try:
-            payload = _get(f"{base}/v8/finance/chart/SPY?{params}")
+            payload = _get(f"{base}/v8/finance/chart/{urllib.parse.quote(symbol, safe="^")}?{params}")
             rows = payload.get("chart", {}).get("result") or []
             if not rows:
                 raise ValueError(str(payload.get("chart", {}).get("error") or "empty result"))
@@ -95,14 +95,14 @@ def fetch_chart(interval, days):
             if len(candles) < 2:
                 raise ValueError(f"only {len(candles)} completed regular-session candles")
             meta = row.get("meta", {})
-            return {"status":"ok", "interval":interval, "source":"Yahoo Finance chart",
+            return {"status":"ok", "symbol":symbol, "interval":interval, "source":"Yahoo Finance chart",
                 "retrieved_at":datetime.now(timezone.utc).isoformat(),
                 "exchange":meta.get("fullExchangeName") or meta.get("exchangeName"),
                 "timezone":meta.get("exchangeTimezoneName"), "currency":meta.get("currency"),
                 "price_adjustment":"unadjusted_ohlc", "candles":candles, "meta":meta, "errors":errors}
         except Exception as exc:
             errors.append({"provider":base,"error":str(exc)})
-    return {"status":"unavailable","interval":interval,"source":None,
+    return {"status":"unavailable","symbol":symbol,"interval":interval,"source":None,
         "retrieved_at":datetime.now(timezone.utc).isoformat(),"candles":[],"errors":errors}
 
 
