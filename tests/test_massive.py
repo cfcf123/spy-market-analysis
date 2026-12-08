@@ -31,7 +31,7 @@ class MassiveAdapterTests(unittest.TestCase):
         self.assertIsNone(result["candles"][1]["vwap"])
         args = request.call_args.args
         self.assertIn("/range/15/minute/", args[0])
-        self.assertEqual(request.call_args.kwargs["params"]["adjusted"], "false")
+        self.assertEqual(request.call_args.args[1]["adjusted"], "false")
 
     @patch("spy.massive._request_json")
     def test_fetch_aggs_rejects_empty_or_unexpected_status(self, request):
