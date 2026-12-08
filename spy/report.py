@@ -5,9 +5,10 @@ from zoneinfo import ZoneInfo
 SGT=ZoneInfo("Asia/Singapore")
 
 
-def render(data, quality, analysis, context=None, macro=None):
+def render(data, quality, analysis, context=None, macro=None, backtest=None):
     context=context or {"instruments":{},"breadth":{"status":"not_implemented"}}
     macro=macro or {"events":[],"sources":[]}
+    backtest=backtest or {"status":"not_run","strategies":{}}
     q=data.get("reference_price",{})
     d=analysis.get("direction_weights_pct",{})
     lines=["# SPY 任务B市场分析报告",
@@ -57,6 +58,22 @@ def render(data, quality, analysis, context=None, macro=None):
         lines.append(f"- 日历源状态：{source.get('source')} = {source.get('status')}" + (f"；错误：{source.get('error')}" if source.get("error") else ""))
         for issue in source.get("errors",[]):
             lines.append(f"  - 来源提示：{issue}")
+    lines += ["", "## 四策略历史验证（SPY日线；不是未来胜率）"]
+    if backtest.get("status")=="ok":
+        lines.append(f"- 回测区间：{backtest.get('start_date')} 至 {backtest.get('end_date')}；日线样本 {backtest.get('candle_count')} 根")
+        for key in ("left_pullback_long","right_breakout_long","left_rebound_short","right_breakdown_short"):
+            item=backtest.get("strategies",{}).get(key,{})
+            m=item.get("metrics",{})
+            if m.get("trade_count",0):
+                lines.append(f"- {key}：交易 {m.get('trade_count')} 笔；胜率 {m.get('win_rate_pct')}%；每笔期望 {m.get('expectancy_r')}R；Profit Factor {m.get('profit_factor')}；最大回撤 {m.get('max_drawdown_r')}R；累计 {m.get('cumulative_r')}R；样本状态 {m.get('status')}")
+            else:
+                lines.append(f"- {key}：无有效交易样本")
+        lines.append("- 回测规则：收盘确认、下一交易日开盘进场、TP1=1.2R、同K线止损/止盈同时触及时按止损先发生处理。")
+        lines.append("- 回测使用未复权OHLC，不计股息；每边假设2bp滑点，结果为价格回报研究，不等同总回报。")
+        for limitation in backtest.get("limitations",[]):
+            lines.append(f"- 限制：{limitation}")
+    else:
+        lines.append(f"- 回测状态：{backtest.get('status')}；有效日线样本：{backtest.get('candle_count','N/A')}")
     lines += ["", "## 执行边界",
         f"- 当前执行状态：{analysis.get('execution_state')}",
         "- 本程序只作人工分析，不连接券商、不自动下单。",
