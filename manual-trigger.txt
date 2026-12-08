@@ -1,4 +1,4 @@
-request_id=taskB-short-horizon-news-parser-fix-20261208
-requested_at_utc=2026-12-08T09:55:00Z
-trigger=rerun-after-news-parser-fix
+request_id=taskB-live-analysis-20261208092633174
+requested_at_utc=2026-12-08T09:26:33.174Z
+trigger=user-requested-live-task-b-analysis
 policy=manual-only-no-schedule-no-watchdog
