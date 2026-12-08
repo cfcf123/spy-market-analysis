@@ -6,7 +6,7 @@ retained; uncertain or unverified reports are never promoted to confirmed facts.
 import re
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as XML
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from html import unescape
@@ -20,7 +20,6 @@ QUERIES = (
 )
 BASE = "https://news.google.com/rss/search"
 SGT = __import__("zoneinfo").ZoneInfo("Asia/Singapore")
-ET = __import__("zoneinfo").ZoneInfo("America/New_York")
 
 
 def _fetch(url):
@@ -55,7 +54,7 @@ def collect_news(now=None, hours_back=72, max_items=40):
         params = urllib.parse.urlencode({"q": query + " when:3d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
         url = BASE + "?" + params
         try:
-            root = ET.fromstring(_fetch(url))
+            root = XML.fromstring(_fetch(url))
             count = 0
             for item in root.findall("./channel/item"):
                 title = _clean(item.findtext("title"))
