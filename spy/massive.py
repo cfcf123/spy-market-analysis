@@ -21,8 +21,16 @@ def _request_json(path, params=None, api_key=None):
     key = api_key or os.getenv("MASSIVE_API_KEY")
     if not key:
         raise MassiveAPIError("MASSIVE_API_KEY is not configured")
-    query = urllib.parse.urlencode(params or {})
-    url = f"{BASE_URL}{path}" + (f"?{query}" if query else "")
+    if str(path).startswith("https://"):
+        parsed = urllib.parse.urlsplit(str(path))
+        if parsed.scheme != "https" or parsed.netloc != "api.massive.com":
+            raise MassiveAPIError("Massive pagination URL rejected: unexpected host")
+        if params:
+            raise MassiveAPIError("Massive pagination URL cannot accept extra parameters")
+        url = str(path)
+    else:
+        query = urllib.parse.urlencode(params or {})
+        url = f"{BASE_URL}{path}" + (f"?{query}" if query else "")
     request = urllib.request.Request(
         url,
         headers={"Authorization": f"Bearer {key}", "Accept": "application/json",
@@ -61,11 +69,31 @@ def fetch_aggs(interval, days, symbol="SPY", api_key=None, now=None):
     path = (f"/v2/aggs/ticker/{urllib.parse.quote(symbol, safe='')}/range/"
             f"{multiplier}/{timespan}/{start_date.isoformat()}/{end_date.isoformat()}")
     payload = _request_json(path, {"adjusted": "false", "sort": "asc", "limit": 50000}, api_key)
-    status = str(payload.get("status", "")).upper()
-    if status not in ("OK", "DELAYED"):
-        raise MassiveAPIError(f"Massive aggregates status: {status or 'missing'}")
+    statuses = []
+    pages = 0
+    rows = []
+    # Massive paginates large aggregate responses with next_url. Follow only
+    # the documented API host and fail closed rather than silently truncating.
+    while True:
+        status = str(payload.get("status", "")).upper()
+        if status not in ("OK", "DELAYED"):
+            raise MassiveAPIError(f"Massive aggregates status: {status or 'missing'}")
+        statuses.append(status)
+        rows.extend(payload.get("results") or [])
+        pages += 1
+        next_url = payload.get("next_url")
+        if not next_url:
+            break
+        if pages >= 20:
+            raise MassiveAPIError("Massive aggregates exceeded 20 pagination pages")
+        payload = _request_json(next_url, api_key=api_key)
+    status = "DELAYED" if "DELAYED" in statuses else "OK"
     candles = []
-    for row in payload.get("results") or []:
+    seen = set()
+    for row in rows:
+        if row.get("t") in seen:
+            continue
+        seen.add(row.get("t"))
         required = ("o", "h", "l", "c", "v", "t")
         if any(row.get(key) is None for key in required):
             continue
@@ -84,7 +112,7 @@ def fetch_aggs(interval, days, symbol="SPY", api_key=None, now=None):
         "interval": interval, "source": "Massive Stocks REST aggregates",
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "price_adjustment": "unadjusted_ohlc", "candles": candles,
-        "results_count": len(candles), "errors": [],
+        "results_count": len(candles), "pagination_pages": pages, "errors": [],
     }
 
 
