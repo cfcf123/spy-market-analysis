@@ -23,13 +23,14 @@ def _one(symbol):
     change=latest_close-previous_close
     pct=change/previous_close*100 if previous_close else None
     age=datetime.now(timezone.utc).timestamp()-latest["close_time"]
+    metadata=next((item for item in SYMBOLS.values() if item["symbol"]==symbol),{"role":"market context proxy"})
     return {"status":"ok","freshness":"fresh" if -60<=age<=4*86400 else "stale",
         "symbol":symbol,"source":block.get("source"),
         "latest_completed_session":datetime.fromtimestamp(latest["close_time"],timezone.utc).isoformat(),
         "close":round(latest_close,4),"previous_close":round(previous_close,4),
         "change":round(change,6),"change_pct":round(pct,4) if pct is not None else None,
         "data_age_seconds":round(age),
-        "interpretation_role":SYMBOLS[symbol]["role"]}
+        "interpretation_role":metadata["role"]}
 
 
 def collect_context():
