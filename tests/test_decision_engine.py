@@ -12,18 +12,25 @@ def candles(n=240):
 
 
 class DecisionTests(unittest.TestCase):
-    def test_direction_weights_total_100(self):
+    def _run(self, quote=120):
         rows=candles()
         frames={tf:{"status":"ok","candles":rows} for tf in ("1M","1w","1d","1h","15m")}
-        result=analyze({"reference_price":{"price":120,"execution_allowed":True},"timeframes":frames},
+        return analyze({"reference_price":{"price":quote,"execution_allowed":True},"timeframes":frames},
                        {"session":{"is_regular":True}})
+
+    def test_direction_weights_total_100(self):
+        result=self._run()
         self.assertAlmostEqual(sum(result["direction_weights_pct"].values()),100,places=1)
 
-    def test_shorts_are_not_assumed_executable(self):
-        rows=candles()
-        frames={tf:{"status":"ok","candles":rows} for tf in ("1M","1w","1d","1h","15m")}
-        result=analyze({"reference_price":{"price":120,"execution_allowed":True},"timeframes":frames},
-                       {"session":{"is_regular":True}})
+    def test_four_strategy_weights_are_separate_and_sum_100_when_available(self):
+        result=self._run()
+        weights=result["strategy_weights_pct"]
+        if weights is not None:
+            self.assertEqual(set(weights),set(("left_pullback_long","right_breakout_long","left_rebound_short","right_breakdown_short")))
+            self.assertAlmostEqual(sum(weights.values()),100,places=1)
+
+    def test_short_setups_are_not_assumed_executable(self):
+        result=self._run()
         for key in ("left_rebound_short","right_breakdown_short"):
             item=result["strategies"].get(key,{})
             if item.get("status")=="conditional":
