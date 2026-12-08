@@ -55,6 +55,8 @@ def render(data, quality, analysis, context=None, macro=None):
         lines.append("- 当前窗口内未检出已确认事件，或官方日历源不可用；请查看下方数据源状态。")
     for source in macro.get("sources",[]):
         lines.append(f"- 日历源状态：{source.get('source')} = {source.get('status')}" + (f"；错误：{source.get('error')}" if source.get("error") else ""))
+        for issue in source.get("errors",[]):
+            lines.append(f"  - 来源提示：{issue}")
     lines += ["", "## 执行边界",
         f"- 当前执行状态：{analysis.get('execution_state')}",
         "- 本程序只作人工分析，不连接券商、不自动下单。",
