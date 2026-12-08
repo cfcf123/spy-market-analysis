@@ -15,6 +15,14 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(result["source"],"fixture")
 
     @patch("spy.context.fetch_chart")
+    def test_treasury_yield_index_is_scaled_to_percent(self, fetch):
+        fetch.return_value={"status":"ok","source":"fixture","candles":[
+            {"close_time":1000,"close":42.0},{"close_time":2000,"close":43.5}]}
+        result=_one("^TNX")
+        self.assertEqual(result["close"],4.35)
+        self.assertEqual(result["previous_close"],4.2)
+
+    @patch("spy.context.fetch_chart")
     def test_unavailable_context_is_not_fabricated(self, fetch):
         fetch.return_value={"status":"unavailable","source":None,"errors":["offline"]}
         result=_one("^VIX")
