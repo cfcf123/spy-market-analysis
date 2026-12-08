@@ -87,7 +87,7 @@ def collect_news(now=None, hours_back=72, max_items=40):
         except Exception as exc:
             sources.append({"category": category, "status": "unavailable",
                             "url": url, "error": f"{type(exc).__name__}: {exc}"})
-    events.sort(key=lambda x: ({"high": 0, "medium": 1, "low": 2}[x["potential_impact"]], x["published_at_utc"]), reverse=False)
+    events.sort(key=lambda x: ({"high": 0, "medium": 1, "low": 2}[x["potential_impact"]], -datetime.fromisoformat(x["published_at_utc"]).timestamp()))
     return {
         "schema_version": "task-b-news-v1", "generated_at_utc": now.isoformat(),
         "window_hours": hours_back, "status": "ok" if events else "unavailable",
