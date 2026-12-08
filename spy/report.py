@@ -81,7 +81,8 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None, val
         lines.append(f"- 验证日线样本：{validation.get('candle_count')}根；初始开发样本后分为{len(validation.get('walk_forward', []))}个连续测试窗口。")
         for fold in validation.get("walk_forward", []):
             lines.append(f"- 窗口{fold.get('fold')}：{fold.get('test_start')} 至 {fold.get('test_end')}；{fold.get('bar_count')}根")
-            for key, metrics in fold.get("strategies", {}).items():
+            for key, result in fold.get("strategies", {}).items():
+                metrics = result.get("metrics", result)
                 lines.append(f"  - {key}：{metrics.get('trade_count', 0)}笔；期望 {metrics.get('expectancy_r', 'N/A')}R；PF {metrics.get('profit_factor', 'N/A')}；样本 {metrics.get('status', 'N/A')}")
         coverage = validation.get("regime_coverage", {})
         lines.append(f"- 市场状态分类：{coverage.get('regime_definition')}；分类日期 {coverage.get('classified_signal_dates')}；未来数据泄漏：{coverage.get('lookahead')}")
