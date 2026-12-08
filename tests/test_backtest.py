@@ -38,6 +38,18 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result[1],95.5)
         self.assertEqual(result[2],"breakout_close_then_retest_hold")
 
+    def test_default_exit_is_capped_at_three_sessions(self):
+        candles = [
+            {"open":100,"high":101,"low":99,"close":100},
+            {"open":100,"high":101,"low":99,"close":100},
+            {"open":100,"high":101,"low":99,"close":100},
+            {"open":100,"high":101,"low":99,"close":100},
+            {"open":100,"high":101,"low":99,"close":100},
+        ]
+        exit_price, idx, reason = _exit_trade(candles, 0, "long", 100, 90, 120)
+        self.assertEqual(idx, 2)
+        self.assertEqual(reason, "time_exit")
+
     def test_insufficient_history_is_reported(self):
         result=run_backtests([])
         self.assertEqual(result["status"],"insufficient_history")
