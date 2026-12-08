@@ -33,32 +33,66 @@ def _parse_ics_datetime(line):
     return datetime.strptime(value,"%Y%m%d").replace(tzinfo=ET)
 
 
-def _bls_events():
-    body,modified=_fetch(BLS_ICS)
-    unfolded=re.sub(r"\r?\n[ \t]", "", body)
-    events=[]
-    for block in unfolded.split("BEGIN:VEVENT")[1:]:
-        block=block.split("END:VEVENT",1)[0]
-        lines=block.splitlines()
-        start_line=next((x for x in lines if x.startswith("DTSTART")),None)
-        summary_line=next((x for x in lines if x.startswith("SUMMARY")),None)
-        if not start_line or not summary_line:
-            continue
-        when=_parse_ics_datetime(start_line)
-        title=summary_line.split(":",1)[-1].replace("\\,",",").replace("\\;",";")
-        if not when:
-            continue
-        if not re.search(r"Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover|Productivity and Costs|Employment Cost Index",title,re.I):
-            continue
-        kind=("CPI" if re.search("Consumer Price Index",title,re.I) else
-              "Employment" if re.search("Employment Situation",title,re.I) else
-              "PPI" if re.search("Producer Price Index",title,re.I) else
-              "JOLTS" if re.search("Job Openings",title,re.I) else
-              "Productivity" if re.search("Productivity",title,re.I) else "ECI")
-        events.append({"event":kind,"title":title,"source":"BLS","source_url":BLS_ICS,
-            "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"high"})
-    return {"status":"ok","source":"BLS official iCalendar","source_url":BLS_ICS,
-        "source_last_modified":modified,"events":events}
+def _bls_events(now):
+    """Prefer the official BLS iCalendar; fall back to official month pages if ICS is blocked."""
+    try:
+        body,modified=_fetch(BLS_ICS)
+        unfolded=re.sub(r"\\r?\\n[ \\t]", "", body)
+        events=[]
+        for block in unfolded.split("BEGIN:VEVENT")[1:]:
+            block=block.split("END:VEVENT",1)[0]
+            lines=block.splitlines()
+            start_line=next((x for x in lines if x.startswith("DTSTART")),None)
+            summary_line=next((x for x in lines if x.startswith("SUMMARY")),None)
+            if not start_line or not summary_line:
+                continue
+            when=_parse_ics_datetime(start_line)
+            title=summary_line.split(":",1)[-1].replace("\\\\,",",").replace("\\\\;",";")
+            if not when or not re.search(r"Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover|Productivity and Costs|Employment Cost Index",title,re.I):
+                continue
+            kind=("CPI" if re.search("Consumer Price Index",title,re.I) else
+                  "Employment" if re.search("Employment Situation",title,re.I) else
+                  "PPI" if re.search("Producer Price Index",title,re.I) else
+                  "JOLTS" if re.search("Job Openings",title,re.I) else
+                  "Productivity" if re.search("Productivity",title,re.I) else "ECI")
+            events.append({"event":kind,"title":title,"source":"BLS","source_url":BLS_ICS,
+                "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"high"})
+        return {"status":"ok","source":"BLS official iCalendar","source_url":BLS_ICS,
+            "source_last_modified":modified,"events":events}
+    except Exception as ics_error:
+        events=[]; pages=[]; errors=[f"BLS iCalendar unavailable: {type(ics_error).__name__}: {ics_error}"]
+        months=[(now.year,now.month)]
+        next_month=2 if now.month==11 else 1
+        next_year=now.year+1 if now.month==12 else now.year
+        months.append((next_year,next_month))
+        for year,month in months:
+            url=f"https://blsmon1.bls.gov/schedule/{year}/{month:02d}_sched_list.htm"
+            try:
+                html,modified=_fetch(url)
+                parser=_Rows(); parser.feed(html)
+                pages.append({"url":url,"last_modified":modified})
+                for row in parser.rows:
+                    joined=" | ".join(row)
+                    match=re.search(r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\\s+(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),\\s*(20\\d{2})\\s+(\\d{1,2}:\\d{2})\\s*([AP]M)",joined,re.I)
+                    if not match:
+                        continue
+                    title=joined[match.end():].strip(" |")
+                    if not re.search(r"Consumer Price Index|Employment Situation|Producer Price Index|Job Openings and Labor Turnover|Productivity and Costs|Employment Cost Index",title,re.I):
+                        continue
+                    mon,day,yr,clock,ap=match.groups()
+                    hour,minute=map(int,clock.split(":")); hour=(hour%12)+(12 if ap.upper()=="PM" else 0)
+                    when=datetime(int(yr),MONTHS[mon.title()],int(day),hour,minute,tzinfo=ET)
+                    kind=("CPI" if re.search("Consumer Price Index",title,re.I) else
+                          "Employment" if re.search("Employment Situation",title,re.I) else
+                          "PPI" if re.search("Producer Price Index",title,re.I) else
+                          "JOLTS" if re.search("Job Openings",title,re.I) else
+                          "Productivity" if re.search("Productivity",title,re.I) else "ECI")
+                    events.append({"event":kind,"title":title,"source":"BLS","source_url":url,
+                        "scheduled_at_et":when.isoformat(),"time_precision":"exact","impact":"high"})
+            except Exception as exc:
+                errors.append(f"{url}: {type(exc).__name__}: {exc}")
+        return {"status":"ok" if pages else "unavailable","source":"BLS official monthly release schedule",
+            "source_url":"https://www.bls.gov/schedule/2026/","pages":pages,"errors":errors,"events":events}
 
 
 class _Rows(HTMLParser):
@@ -136,6 +170,7 @@ def _decorate(event,now):
     dt=datetime.fromisoformat(event["scheduled_at_et"])
     if dt.tzinfo is None: dt=dt.replace(tzinfo=ET)
     event["scheduled_at_sgt"]=dt.astimezone(SGT).isoformat()
+    event["scheduled_date_sgt"]=dt.astimezone(SGT).date().isoformat()
     delta=(dt.astimezone(timezone.utc)-now).total_seconds()
     if event["time_precision"]=="date_only":
         event["alert_state"]="date_only_watch"
@@ -152,7 +187,7 @@ def _decorate(event,now):
 def collect_macro_events(days_ahead=14,now=None):
     now=now or datetime.now(timezone.utc)
     source_results=[]
-    for fn in (_bls_events,lambda:_bea_events(now),lambda:_fed_events(now)):
+    for fn in (lambda:_bls_events(now),lambda:_bea_events(now),lambda:_fed_events(now)):
         try: source_results.append(fn())
         except Exception as exc:
             source_results.append({"status":"unavailable","source":"official calendar adapter",
