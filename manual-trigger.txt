@@ -1,4 +1,4 @@
-request_id=taskB-phase5-regime-validation-20261208
-requested_at_utc=2026-12-08T09:30:00Z
-trigger=explicit-phase5-regime-validation
+request_id=taskB-phase5-report-render-fix-20261208
+requested_at_utc=2026-12-08T09:35:00Z
+trigger=explicit-phase5-report-render-regression-test
 policy=manual-only-no-schedule-no-watchdog
