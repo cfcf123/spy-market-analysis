@@ -1,4 +1,4 @@
-request_id=taskB-phase2-context-macro-20261208085626
-requested_at_utc=2026-12-08T08:56:26.415Z
-trigger=explicit-phase2-regression-validation
+request_id=taskB-phase2-regression-retry-20261208085659
+requested_at_utc=2026-12-08T08:56:59.884Z
+trigger=explicit-phase2-regression-retry
 policy=manual-only-no-schedule-no-watchdog
