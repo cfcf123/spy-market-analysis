@@ -1,5 +1,5 @@
 import unittest
-from spy.backtest import _summarize, _exit_trade, run_backtests
+from spy.backtest import _summarize, _exit_trade, _retest_entry, run_backtests
 
 
 class BacktestTests(unittest.TestCase):
@@ -25,6 +25,18 @@ class BacktestTests(unittest.TestCase):
         exit_price,idx,reason=_exit_trade(candles,0,"short",100,105,95)
         self.assertEqual(exit_price,105)
         self.assertEqual(reason,"stop")
+
+    def test_right_breakout_requires_retest_before_entry(self):
+        candles=[]
+        for i in range(24):
+            candles.append({"open_time":i*86400,"close_time":(i+1)*86400,
+                "open":95,"high":100,"low":90,"close":95})
+        candles[20].update({"open":100,"high":103,"low":99,"close":102})
+        candles[21].update({"open":101,"high":102,"low":100.2,"close":101})
+        result=_retest_entry("right_breakout_long",candles,20,10)
+        self.assertEqual(result[0],22)
+        self.assertEqual(result[1],95.5)
+        self.assertEqual(result[2],"breakout_close_then_retest_hold")
 
     def test_insufficient_history_is_reported(self):
         result=run_backtests([])
