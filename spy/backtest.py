@@ -105,7 +105,7 @@ def _summarize(trades):
         "median_holding_days":median([int(t["holding_days"]) for t in trades])}
 
 
-def _run_one(key,candles,start_index=WARMUP,cost_bps=COST_BPS_PER_SIDE):
+def _run_one(key,candles,start_index=WARMUP,cost_bps=COST_BPS_PER_SIDE,include_trades=False):
     trades=[]; i=max(WARMUP,start_index)
     while i<len(candles)-1:
         atr=_atr(candles,i)
@@ -149,7 +149,10 @@ def _run_one(key,candles,start_index=WARMUP,cost_bps=COST_BPS_PER_SIDE):
             "target_1_2r":round(target,4),"exit":round(raw_exit,4),"exit_reason":exit_reason,
             "holding_days":exit_index-entry_index+1,"net_r":round(net_r,4)})
         i=max(i+1,exit_index+1)
-    return {"strategy":key,"metrics":_summarize(trades),"recent_trades":trades[-10:]}
+    result={"strategy":key,"metrics":_summarize(trades),"recent_trades":trades[-10:]}
+    if include_trades:
+        result["trades"]=trades
+    return result
 
 
 def run_backtests(candles):
