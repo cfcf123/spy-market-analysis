@@ -128,7 +128,7 @@ Search the latest 72 hours and include upcoming catalysts over the next three ca
 
 ## 9. Known issues / next engineering priorities (as of 2026-12-08)
 
-1. **Massive integration:** adapter is implemented for SPY 15m/1h aggregates and optional last trade; verify live entitlement, timestamp units, plan delay status, and fallback behavior in the first manual workflow run. Do not upgrade delayed data to real-time.
+1. **Massive integration:** adapter is implemented and tested. 2026-12-08 manual run confirmed SPY 15m/1h aggregates are accessible with provider status `DELAYED`; the optional last-trade endpoint returned HTTP 403, so the quote fell back to Yahoo and failed the 300-second freshness gate. Do not infer the exact subscription tier from this alone, do not upgrade delayed data to real-time, and keep execution disabled until a fresh entitled quote is available.
 2. **Artifact packaging:** resolved; the current workflow upload list includes `output/spy-news.json`.
 3. **News-source resilience:** current collector relies on Google News RSS. Build independent source adapters and source health metrics; use manual search as fallback during a live run.
 4. **News quality:** add constituent/sector catalysts, verification status, source reputation, update-time handling, and explicit bullish/bearish/mixed/unclear impact reasoning.
