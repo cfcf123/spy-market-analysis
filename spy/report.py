@@ -46,7 +46,7 @@ def render(data, quality, analysis, context=None, macro=None):
     lines += ["", "## 未来14天宏观事件（官方日历；新加坡时间）"]
     if macro.get("events"):
         for event in macro["events"]:
-            time_text=event.get("scheduled_at_sgt","日期待核实")
+            time_text=(event.get("scheduled_date_sgt","日期待核实")+"（日期级，无精确发布时间）") if event.get("time_precision")=="date_only" else event.get("scheduled_at_sgt","日期待核实")
             precision=event.get("time_precision")
             alert=event.get("alert_state")
             extra="；官方页面未提供精确发布时间，不能按分钟预警" if precision=="date_only" else ""
