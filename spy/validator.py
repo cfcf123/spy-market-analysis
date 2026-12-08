@@ -50,3 +50,4 @@ def validate(data):
     return {"schema_version":"task-b-quality-v1","generated_at":now.isoformat(),
         "overall":"warning" if warnings else "ok","session":session,"warnings":warnings,
         "symbols":{"SPY":{"reference_price":quote,"timeframes":frames}}
+}
