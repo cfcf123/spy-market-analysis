@@ -5,11 +5,12 @@ from zoneinfo import ZoneInfo
 SGT=ZoneInfo("Asia/Singapore")
 
 
-def render(data, quality, analysis, context=None, macro=None, backtest=None, validation=None):
+def render(data, quality, analysis, context=None, macro=None, backtest=None, validation=None, news=None):
     context=context or {"instruments":{},"breadth":{"status":"not_implemented"}}
     macro=macro or {"events":[],"sources":[]}
     backtest=backtest or {"status":"not_run","strategies":{}}
     validation=validation or {"status":"not_run"}
+    news=news or {"status":"not_run","items":[],"sources":[]}
     q=data.get("reference_price",{})
     d=analysis.get("direction_weights_pct",{})
     lines=["# SPY 任务B市场分析报告",
@@ -59,6 +60,20 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None, val
         lines.append(f"- 日历源状态：{source.get('source')} = {source.get('status')}" + (f"；错误：{source.get('error')}" if source.get("error") else ""))
         for issue in source.get("errors",[]):
             lines.append(f"  - 来源提示：{issue}")
+    lines += ["", "## 近72小时消息面扫描（新闻线索；新加坡时间）"]
+    lines.append(f"- 消息扫描状态：{news.get('status')}；窗口：最近{news.get('window_hours',72)}小时；条目：{len(news.get('items',[]))}条")
+    if news.get("items"):
+        for item in news["items"]:
+            lines.append(f"- [{item.get('potential_impact')}] {item.get('published_at_sgt')}｜{item.get('category')}｜{item.get('title')}｜{item.get('publisher')}｜{item.get('url')}")
+            if item.get("summary"):
+                lines.append(f"  - 摘要：{item.get('summary')}")
+            lines.append("  - 核验状态：仅标题/摘要线索，重大消息需点开原文或官方来源核验；影响等级不代表涨跌方向。")
+    else:
+        lines.append("- 当前未取得可用的近期新闻条目；不可将其解释为没有重大消息。")
+    for source in news.get("sources",[]):
+        lines.append(f"- 新闻源 {source.get('category')}：{source.get('status')}；抓取条数：{source.get('items',0)}")
+    for limitation in news.get("limitations",[]):
+        lines.append(f"- 消息面限制：{limitation}")
     lines += ["", "## 四策略历史验证（SPY日线；不是未来胜率）"]
     if backtest.get("status")=="ok":
         lines.append(f"- 回测区间：{backtest.get('start_date')} 至 {backtest.get('end_date')}；日线样本 {backtest.get('candle_count')} 根")
@@ -70,13 +85,13 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None, val
                 lines.append(f"- {key}：全样本 {m.get('trade_count')} 笔；胜率 {m.get('win_rate_pct')}%；每笔期望 {m.get('expectancy_r')}R；PF {m.get('profit_factor')}；最大回撤 {m.get('max_drawdown_r')}R；累计 {m.get('cumulative_r')}R；样本 {m.get('status')}。末40%留出样本：{h.get('trade_count',0)}笔，期望 {h.get('expectancy_r','N/A')}R，PF {h.get('profit_factor','N/A')}，样本 {h.get('status')}")
             else:
                 lines.append(f"- {key}：无有效交易样本")
-        lines.append("- 回测规则：左侧反转确认后下一交易日开盘；右侧突破收盘后须在5个交易日内回踩/反抽确认，再下一交易日开盘；TP1=1.2R；同K线止损/止盈同时触及时按止损先发生处理。")
-        lines.append("- 回测使用未复权OHLC，不计股息；每边假设2bp滑点，结果为价格回报研究，不等同总回报。")
+        lines.append("- 回测规则：左侧反转确认后下一交易日开盘；右侧突破收盘后须在2个交易日内回踩/反抽确认，再下一交易日开盘；TP1=1.2R；同K线止损/止盈同时触及时按止损先发生处理。")
+        lines.append("- 回测使用未复权OHLC；每边假设2bp滑点；持仓最多3个交易日，第三个交易日强制退出。该模块仅研究1～3日价格波动，不分析分红。")
         for limitation in backtest.get("limitations",[]):
             lines.append(f"- 限制：{limitation}")
     else:
         lines.append(f"- 回测状态：{backtest.get('status')}；有效日线样本：{backtest.get('candle_count','N/A')}")
-    lines += ["", "## 滚动样本外验证与成本敏感性"]
+    lines += ["", "## 滚动样本外验证与成本敏感性（1～3日持仓约束）"]
     if validation.get("status") == "ok":
         lines.append(f"- 验证日线样本：{validation.get('candle_count')}根；初始开发样本后分为{len(validation.get('walk_forward', []))}个连续测试窗口。")
         for fold in validation.get("walk_forward", []):
@@ -99,6 +114,7 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None, val
     else:
         lines.append(f"- 验证状态：{validation.get('status')}；样本：{validation.get('candle_count', 'N/A')}")
     lines += ["", "## 执行边界",
+        "- 交易研究周期：1～3个交易日；技术判断优先采用1小时与15分钟数据，日线只作背景.",
         f"- 当前执行状态：{analysis.get('execution_state')}",
         "- 本程序只作人工分析，不连接券商、不自动下单。",
         "- 做空默认只作观察，除非另行确认账户具备真实卖空权限。",
