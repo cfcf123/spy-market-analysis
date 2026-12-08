@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from spy.macro_calendar import _parse_ics_datetime, _decorate, _bls_events
 
@@ -18,7 +19,7 @@ class MacroCalendarTests(unittest.TestCase):
         self.assertEqual(result["scheduled_at_sgt"],"2026-12-10T21:30:00+08:00")
         self.assertEqual(result["alert_state"],"pre_event_warning")
 
-    @unittest.mock.patch("spy.macro_calendar._fetch")
+    @patch("spy.macro_calendar._fetch")
     def test_bls_html_fallback_when_ics_is_blocked(self, fetch):
         html="<table><tr><td>Thursday, December 10, 2026</td><td>08:30 AM</td><td>Consumer Price Index for November 2026</td></tr></table>"
         fetch.side_effect=[RuntimeError("blocked"),(html,"fixture")]
