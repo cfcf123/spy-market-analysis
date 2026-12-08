@@ -5,7 +5,7 @@ from .collector import fetch_chart
 SYMBOLS = {
     "QQQ": {"symbol":"QQQ","label":"Nasdaq-100 ETF","role":"growth/risk appetite"},
     "VIX": {"symbol":"^VIX","label":"CBOE Volatility Index","role":"implied equity volatility"},
-    "US10Y": {"symbol":"^TNX","label":"10-Year Treasury yield proxy (^TNX divided by 10)","role":"long-term yield proxy"},
+    "US10Y": {"symbol":"^TNX","label":"10-Year Treasury yield proxy (^TNX, percent)","role":"long-term yield proxy"},
     "DXY": {"symbol":"DX-Y.NYB","label":"US Dollar Index","role":"USD strength proxy"},
 }
 
@@ -17,9 +17,8 @@ def _one(symbol):
         return {"status":"unavailable","symbol":symbol,"source":block.get("source"),
                 "error":block.get("errors",[])}
     latest,previous=candles[-1],candles[-2]
-    scale=10.0 if symbol=="^TNX" else 1.0
-    latest_close=latest["close"]/scale
-    previous_close=previous["close"]/scale
+    latest_close=latest["close"]
+    previous_close=previous["close"]
     change=latest_close-previous_close
     pct=change/previous_close*100 if previous_close else None
     age=datetime.now(timezone.utc).timestamp()-latest["close_time"]
