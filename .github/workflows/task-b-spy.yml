@@ -41,6 +41,7 @@ jobs:
             output/spy-market-context.json
             output/spy-macro-events.json
             output/spy-backtest.json
+            output/spy-validation.json
             output/spy-report.md
             manual-trigger.txt
           if-no-files-found: error
