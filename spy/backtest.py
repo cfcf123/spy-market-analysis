@@ -3,7 +3,7 @@
 Signals are confirmed on a completed daily close. Left-side entries are next-session open
 after reversal confirmation. Right-side entries require a breakout close followed by a
 retest/failed retest within five sessions, then enter at the following open.
-Unadjusted OHLC is used; dividends are excluded. Same-bar stop/target ambiguity resolves
+Unadjusted OHLC is used. Every trade is force-closed within three trading sessions. Same-bar stop/target ambiguity resolves
 against the strategy (stop first). This is research output, not a forecast or order signal.
 """
 from datetime import datetime, timezone
@@ -11,8 +11,8 @@ from statistics import median
 
 KEYS=("left_pullback_long","right_breakout_long","left_rebound_short","right_breakdown_short")
 COST_BPS_PER_SIDE=2.0
-MAX_HOLD_DAYS=15
-RETEST_WINDOW=5
+MAX_HOLD_DAYS=3
+RETEST_WINDOW=2
 MIN_HISTORY=80
 WARMUP=34
 
@@ -177,17 +177,17 @@ def run_backtests(candles):
         "holdout_start_date":datetime.fromtimestamp(stamps[split],timezone.utc).date().isoformat(),
         "methodology":{"signal_confirmation":"completed daily close",
             "left_side_entry":"next regular-session open after reversal confirmation",
-            "right_side_entry":"breakout close then retest/failed retest within five sessions; enter next open",
+            "right_side_entry":"breakout close then retest/failed retest within two sessions; enter next open",
             "target":"TP1 at 1.2R","stop_target_same_bar":"stop first (conservative)",
             "slippage_bps_each_side":COST_BPS_PER_SIDE,
-            "maximum_holding_sessions":MAX_HOLD_DAYS,
+            "maximum_holding_sessions":MAX_HOLD_DAYS,\n            "analysis_horizon":"1-3 trading sessions; positions are force-closed by the third session",
             "chronological_holdout":"first 60% development sample; final 40% untouched chronological holdout",
-            "price_basis":"unadjusted OHLC; dividends excluded; price-return backtest only",
+            "price_basis":"unadjusted OHLC; short-horizon price movement only; no dividend analysis",
             "shorts":"hypothetical strategy research; no account short permission assumed",
             "minimum_trades_for_sample_available":30},
         "strategies":results,
         "limitations":["Daily bars cannot reveal intraday price path; stop-first resolves ambiguous bars conservatively.",
-            "No dividend reinvestment or total-return adjustment is included.",
+            "Daily bars cannot resolve intraday execution path; use intraday confirmation for live decisions.",
             "Two basis points of slippage per side is a fixed assumption, not a measured fill model.",
             "The holdout is one chronological split, not multiple market-regime walk-forward tests.",
             "Results are historical descriptive statistics, not future win probabilities."]}
