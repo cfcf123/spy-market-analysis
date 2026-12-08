@@ -83,6 +83,13 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None, val
             lines.append(f"- 窗口{fold.get('fold')}：{fold.get('test_start')} 至 {fold.get('test_end')}；{fold.get('bar_count')}根")
             for key, metrics in fold.get("strategies", {}).items():
                 lines.append(f"  - {key}：{metrics.get('trade_count', 0)}笔；期望 {metrics.get('expectancy_r', 'N/A')}R；PF {metrics.get('profit_factor', 'N/A')}；样本 {metrics.get('status', 'N/A')}")
+        coverage = validation.get("regime_coverage", {})
+        lines.append(f"- 市场状态分类：{coverage.get('regime_definition')}；分类日期 {coverage.get('classified_signal_dates')}；未来数据泄漏：{coverage.get('lookahead')}")
+        lines.append("- 市场状态分层（全样本描述性统计，不是独立样本外验证）：")
+        for key, regimes in validation.get("regime_analysis", {}).items():
+            for regime, metrics in regimes.items():
+                if regime == "unclassified" or metrics.get("trade_count", 0):
+                    lines.append(f"  - {key} / {regime}：{metrics.get('trade_count', 0)}笔；期望 {metrics.get('expectancy_r', 'N/A')}R；PF {metrics.get('profit_factor', 'N/A')}；样本 {metrics.get('status', 'N/A')}")
         for key, scenarios in validation.get("cost_sensitivity", {}).items():
             vals = "；".join(f"{cost}: {m.get('expectancy_r', 'N/A')}R / PF {m.get('profit_factor', 'N/A')} / {m.get('trade_count', 0)}笔" for cost, m in scenarios.items())
             lines.append(f"- 成本敏感性 {key}（每边）：{vals}")
