@@ -1,0 +1,4 @@
+request_id=taskB-bootstrap
+requested_at_utc=2026-12-08T00:00:00Z
+trigger=bootstrap-marker-only
+policy=manual-only-no-schedule-no-watchdog
