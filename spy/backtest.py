@@ -1,6 +1,8 @@
 """Conservative daily-bar backtest for the four Task B setup families.
 
-Signals are confirmed on a completed daily close and entered at the next session open.
+Signals are confirmed on a completed daily close. Left-side entries are next-session open
+after reversal confirmation. Right-side entries require a breakout close followed by a
+retest/failed retest within five sessions, then enter at the following open.
 Unadjusted OHLC is used; dividends are excluded. Same-bar stop/target ambiguity resolves
 against the strategy (stop first). This is research output, not a forecast or order signal.
 """
@@ -10,7 +12,9 @@ from statistics import median
 KEYS=("left_pullback_long","right_breakout_long","left_rebound_short","right_breakdown_short")
 COST_BPS_PER_SIDE=2.0
 MAX_HOLD_DAYS=15
+RETEST_WINDOW=5
 MIN_HISTORY=80
+WARMUP=34
 
 
 def _atr(candles,end,period=14):
@@ -49,21 +53,36 @@ def _signal(key,candles,i,atr):
     if key=="left_pullback_long":
         lower,upper=prior_low-.05*atr,prior_low+.15*atr
         if lo<=upper and hi>=lower and cl>op and cl>prev_close:
-            stop=prior_low-.65*atr
-            return "long",stop,"support_touch_bullish_close"
+            return "long",prior_low-.65*atr,"support_touch_bullish_close"
     elif key=="right_breakout_long":
         if cl>prior_high:
-            stop=prior_high-.45*atr
-            return "long",stop,"daily_close_above_prior_20d_high"
+            return "long",prior_high-.45*atr,"breakout_close"
     elif key=="left_rebound_short":
         lower,upper=prior_high-.15*atr,prior_high+.05*atr
         if hi>=lower and lo<=upper and cl<op and cl<prev_close:
-            stop=prior_high+.65*atr
-            return "short",stop,"resistance_touch_bearish_close"
+            return "short",prior_high+.65*atr,"resistance_touch_bearish_close"
     elif key=="right_breakdown_short":
         if cl<prior_low:
-            stop=prior_low+.45*atr
-            return "short",stop,"daily_close_below_prior_20d_low"
+            return "short",prior_low+.45*atr,"breakdown_close"
+    return None
+
+
+def _retest_entry(key,candles,breakout_index,atr):
+    """Return (entry_index, stop, trigger_name) only after a confirmed retest."""
+    window=candles[breakout_index-20:breakout_index]
+    level=(max(float(x["high"]) for x in window) if key=="right_breakout_long"
+           else min(float(x["low"]) for x in window))
+    end=min(len(candles)-1,breakout_index+RETEST_WINDOW+1)
+    for j in range(breakout_index+1,end):
+        c=candles[j]; hi=float(c["high"]); lo=float(c["low"]); close=float(c["close"])
+        if key=="right_breakout_long":
+            stop=level-.45*atr
+            if lo<=level+.15*atr and lo>stop and close>level:
+                return j+1,stop,"breakout_close_then_retest_hold"
+        else:
+            stop=level+.45*atr
+            if hi>=level-.15*atr and hi<stop and close<level:
+                return j+1,stop,"breakdown_close_then_failed_retest"
     return None
 
 
@@ -86,8 +105,8 @@ def _summarize(trades):
         "median_holding_days":median([int(t["holding_days"]) for t in trades])}
 
 
-def _run_one(key,candles):
-    trades=[]; i=20+14
+def _run_one(key,candles,start_index=WARMUP):
+    trades=[]; i=max(WARMUP,start_index)
     while i<len(candles)-1:
         atr=_atr(candles,i)
         if not atr or atr<=0:
@@ -96,7 +115,17 @@ def _run_one(key,candles):
         if not signal:
             i+=1; continue
         side,stop,reason=signal
-        entry_index=i+1
+        signal_index=i
+        if key in ("right_breakout_long","right_breakdown_short"):
+            retest=_retest_entry(key,candles,i,atr)
+            if retest is None:
+                i+=1; continue
+            entry_index,stop,reason=retest
+            signal_index=entry_index-1
+        else:
+            entry_index=i+1
+        if entry_index>=len(candles):
+            break
         raw_entry=float(candles[entry_index]["open"])
         risk=raw_entry-stop if side=="long" else stop-raw_entry
         if risk<=0:
@@ -112,7 +141,8 @@ def _run_one(key,candles):
             fill_entry=raw_entry*(1-slip); fill_exit=raw_exit*(1+slip)
             risk_fill=stop-fill_entry
             net_r=(fill_entry-fill_exit)/risk_fill if risk_fill>0 else 0
-        trades.append({"signal_date":datetime.fromtimestamp(candles[i]["close_time"],timezone.utc).date().isoformat(),
+        trades.append({"signal_date":datetime.fromtimestamp(candles[signal_index]["close_time"],timezone.utc).date().isoformat(),
+            "breakout_date":datetime.fromtimestamp(candles[i]["close_time"],timezone.utc).date().isoformat() if signal_index!=i else None,
             "entry_date":datetime.fromtimestamp(candles[entry_index]["open_time"],timezone.utc).date().isoformat(),
             "exit_date":datetime.fromtimestamp(candles[exit_index]["close_time"],timezone.utc).date().isoformat(),
             "side":side,"signal":reason,"entry":round(raw_entry,4),"stop":round(stop,4),
@@ -130,16 +160,25 @@ def run_backtests(candles):
     stamps=[x["open_time"] for x in candles]
     if stamps!=sorted(stamps) or len(stamps)!=len(set(stamps)):
         raise ValueError("Backtest candles must be unique and chronological")
-    results={key:_run_one(key,candles) for key in KEYS}
+    split=max(WARMUP+1,int(len(candles)*.60))
+    results={}
+    for key in KEYS:
+        full=_run_one(key,candles)
+        holdout=_run_one(key,candles,start_index=split)
+        full["holdout_metrics"]=holdout["metrics"]
+        results[key]=full
     return {"schema_version":"task-b-backtest-v1","status":"ok","generated_at":now,
         "symbol":"SPY","timeframe":"1d","candle_count":len(candles),
         "start_date":datetime.fromtimestamp(stamps[0],timezone.utc).date().isoformat(),
         "end_date":datetime.fromtimestamp(candles[-1]["close_time"],timezone.utc).date().isoformat(),
+        "holdout_start_date":datetime.fromtimestamp(stamps[split],timezone.utc).date().isoformat(),
         "methodology":{"signal_confirmation":"completed daily close",
-            "entry":"next regular-session open","target":"TP1 at 1.2R",
-            "stop_target_same_bar":"stop first (conservative)",
+            "left_side_entry":"next regular-session open after reversal confirmation",
+            "right_side_entry":"breakout close then retest/failed retest within five sessions; enter next open",
+            "target":"TP1 at 1.2R","stop_target_same_bar":"stop first (conservative)",
             "slippage_bps_each_side":COST_BPS_PER_SIDE,
             "maximum_holding_sessions":MAX_HOLD_DAYS,
+            "chronological_holdout":"first 60% development sample; final 40% untouched chronological holdout",
             "price_basis":"unadjusted OHLC; dividends excluded; price-return backtest only",
             "shorts":"hypothetical strategy research; no account short permission assumed",
             "minimum_trades_for_sample_available":30},
@@ -147,4 +186,5 @@ def run_backtests(candles):
         "limitations":["Daily bars cannot reveal intraday price path; stop-first resolves ambiguous bars conservatively.",
             "No dividend reinvestment or total-return adjustment is included.",
             "Two basis points of slippage per side is a fixed assumption, not a measured fill model.",
+            "The holdout is one chronological split, not multiple market-regime walk-forward tests.",
             "Results are historical descriptive statistics, not future win probabilities."]}
