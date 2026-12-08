@@ -38,6 +38,8 @@ jobs:
             output/spy-market-data.json
             output/spy-data-quality.json
             output/spy-trade-analysis.json
+            output/spy-market-context.json
+            output/spy-macro-events.json
             output/spy-report.md
             manual-trigger.txt
           if-no-files-found: error
