@@ -65,7 +65,8 @@ def render(data, quality, analysis, context=None, macro=None, backtest=None):
             item=backtest.get("strategies",{}).get(key,{})
             m=item.get("metrics",{})
             if m.get("trade_count",0):
-                lines.append(f"- {key}：交易 {m.get('trade_count')} 笔；胜率 {m.get('win_rate_pct')}%；每笔期望 {m.get('expectancy_r')}R；Profit Factor {m.get('profit_factor')}；最大回撤 {m.get('max_drawdown_r')}R；累计 {m.get('cumulative_r')}R；样本状态 {m.get('status')}")
+                h=item.get("holdout_metrics",{})
+                lines.append(f"- {key}：全样本 {m.get('trade_count')} 笔；胜率 {m.get('win_rate_pct')}%；每笔期望 {m.get('expectancy_r')}R；PF {m.get('profit_factor')}；最大回撤 {m.get('max_drawdown_r')}R；累计 {m.get('cumulative_r')}R；样本 {m.get('status')}。末40%留出样本：{h.get('trade_count',0)}笔，期望 {h.get('expectancy_r','N/A')}R，PF {h.get('profit_factor','N/A')}，样本 {h.get('status')}")
             else:
                 lines.append(f"- {key}：无有效交易样本")
         lines.append("- 回测规则：左侧反转确认后下一交易日开盘；右侧突破收盘后须在5个交易日内回踩/反抽确认，再下一交易日开盘；TP1=1.2R；同K线止损/止盈同时触及时按止损先发生处理。")
