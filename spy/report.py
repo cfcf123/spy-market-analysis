@@ -38,7 +38,7 @@ def render(data, quality, analysis, context=None, macro=None):
     for key in ("QQQ","VIX","US10Y","DXY"):
         item=context.get("instruments",{}).get(key,{})
         if item.get("status")=="ok":
-            lines.append(f"- {key}（{item.get('label')}）：{item.get('close')}；前收 {item.get('previous_close')}；日变动 {item.get('change_pct')}%；数据时间 {item.get('latest_completed_session')} UTC；来源 {item.get('source')}")
+            lines.append(f"- {key}（{item.get('label')}）：{item.get('close')}；前收 {item.get('previous_close')}；日变动 {item.get('change_pct')}%；新鲜度 {item.get('freshness')}；数据年龄 {item.get('data_age_seconds')}秒；数据时间 {item.get('latest_completed_session')} UTC；来源 {item.get('source')}")
         else:
             lines.append(f"- {key}：不可用；{item.get('error','数据源未返回有效数据')}")
     breadth=context.get("breadth",{})
