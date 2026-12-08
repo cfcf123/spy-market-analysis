@@ -1,0 +1,13 @@
+{
+  "symbol": "SPY",
+  "exchange_calendar": "XNYS",
+  "primary_session": "regular",
+  "display_timezone": "Asia/Singapore",
+  "quote_max_age_seconds": 300,
+  "minimum_tp1_r": 1.0,
+  "left_entry_min_atr_distance": 0.5,
+  "left_entry_zone_half_width_atr": 0.15,
+  "direction_timeframe_weights": {"1M": 0.20, "1w": 0.20, "1d": 0.25, "1h": 0.20, "15m": 0.15},
+  "strategy_keys": ["left_pullback_long", "right_breakout_long", "left_rebound_short", "right_breakdown_short"],
+  "short_execution_default": false
+}
